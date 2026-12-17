@@ -18,7 +18,7 @@ body = json.dumps({
     "email": os.environ["FINANCE_LOAD_EMAIL"], "name": "Course", "surname": "Load",
     "password": secrets.token_hex(18),
 }).encode()
-with urlopen(Request("http://127.0.0.1:8080/api/user/register", body, {"Content-Type": "application/json"}), timeout=5) as response:
+with urlopen(Request("http://127.0.0.1:8080/api/user/register", body, {"Content-Type": "application/json"}), timeout=20) as response:
     if response.status != 201:
         raise SystemExit("Cannot create the synthetic load user")
 PY

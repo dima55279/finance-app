@@ -10,8 +10,8 @@ exec > >(tee "$EVIDENCE/result.txt") 2>&1
 
 show() { kn get deployment,pods,replicaset,pvc -o wide; }
 ready() { curl -fsS --max-time 5 http://127.0.0.1:8080/api/health/ready >/dev/null; }
-roll() { kn rollout status deployment/backend --timeout=250s; }
-backend_uid() { kn get pod "$1" -o jsonpath='{.metadata.uid}'; }
+roll() { kn rollout status deployment/backend --timeout=420s; }
+pod_uid() { kn get pod "$1" -o jsonpath='{.metadata.uid}'; }
 pod_version() {
     curl -fsS --max-time 5 -D - -o /dev/null http://127.0.0.1:8080/api/health/ready |
         awk 'tolower($1)=="x-finance-version:" {gsub("\r","",$2); print $2}'
@@ -34,7 +34,7 @@ case $scenario in
         ;;
     replace)
         pod=$(kn get pod -l app=backend -o jsonpath='{.items[0].metadata.name}')
-        old=$(backend_uid "$pod")
+        old=$(pod_uid "$pod")
         kn get pod "$pod" -o wide
         kn delete pod "$pod" --timeout=75s
         roll
@@ -61,15 +61,17 @@ case $scenario in
             die "Drain selector matched a Pod outside $NAMESPACE."
         fi
         kc cordon "$node"
-        kc drain "$node" --pod-selector="$selector" --ignore-daemonsets --timeout=250s
+        kc get node "$node" -o wide
+        kc drain "$node" --pod-selector="$selector" --ignore-daemonsets --timeout=420s
         roll
-        kn rollout status deployment/frontend --timeout=250s
+        kn rollout status deployment/frontend --timeout=420s
         ready
         [[ -z $(kn get pods -l 'app in (frontend,backend)' --field-selector="spec.nodeName=$node" -o name) ]]
         show
         kc uncordon "$node"
         trap - EXIT
         [[ $(kc get node "$node" -o jsonpath='{.spec.unschedulable}') != true ]]
+        kc get node "$node" -o wide
         ;;
     rollout)
         new_tag=${3:-course-v2}
@@ -81,7 +83,7 @@ case $scenario in
         docker image inspect "$new_image" >/dev/null
         verify_rollout() {
             local command_status=0
-            kn rollout status deployment/backend --timeout=250s &
+            kn rollout status deployment/backend --timeout=420s &
             local watcher=$!
             while kill -0 "$watcher" 2>/dev/null; do
                 if ! ready; then command_status=1; fi
@@ -93,25 +95,31 @@ case $scenario in
         kn set image deployment/backend "backend=$new_image"
         trap 'kn rollout undo deployment/backend && roll' EXIT
         verify_rollout
-        [[ $(pod_version) == "$new_tag" ]]
+        new_version=$(pod_version)
+        [[ $new_version == "$new_tag" ]]
+        printf 'Backend version after update: %s\n' "$new_version"
         kn rollout history deployment/backend
         show
         kn rollout undo deployment/backend
         trap - EXIT
         verify_rollout
         [[ $(kn get deployment backend -o jsonpath='{.spec.template.spec.containers[0].image}') == "$old_image" ]]
-        [[ $(pod_version) == "$old_version" ]]
+        restored_version=$(pod_version)
+        [[ $restored_version == "$old_version" ]]
+        printf 'Backend version after rollback: %s\n' "$restored_version"
         ;;
     persistence)
         scripts/db.sh count | tee "$EVIDENCE/before.txt"
         awk -F= '/^synthetic_operations=/ {found=1; if ($2<1) exit 1} END {if (!found) exit 1}' "$EVIDENCE/before.txt"
-        old=$(backend_uid postgres-0)
+        old=$(pod_uid postgres-0)
         claim=$(kn get pvc data-postgres-0 -o jsonpath='{.metadata.uid}')
         kn delete pod postgres-0 --timeout=120s
         kn rollout status statefulset/postgres --timeout=260s
         kn wait --for=condition=Ready pod/postgres-0 --timeout=260s
-        [[ $(backend_uid postgres-0) != "$old" ]]
+        new_uid=$(pod_uid postgres-0)
+        [[ $new_uid != "$old" ]]
         [[ $(kn get pvc data-postgres-0 -o jsonpath='{.metadata.uid}') == "$claim" ]]
+        printf 'PostgreSQL Pod UID before: %s\nPostgreSQL Pod UID after: %s\nPVC UID: %s\n' "$old" "$new_uid" "$claim"
         scripts/db.sh count | tee "$EVIDENCE/after.txt"
         diff -u "$EVIDENCE/before.txt" "$EVIDENCE/after.txt"
         curl -fsS --max-time 5 --retry 8 --retry-delay 2 http://127.0.0.1:8080/api/health/ready

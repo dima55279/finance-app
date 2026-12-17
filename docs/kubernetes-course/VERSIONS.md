@@ -9,7 +9,7 @@
 | Metrics Server | 0.9.1 |
 | kube-prometheus-stack | 96.5.0 |
 | Prometheus Operator / Prometheus | 0.95.2 / 3.17.0-distroless |
-| Grafana / Helm chart Grafana | 13.4.0 / 15.2.0 |
+| Grafana / Helm chart Grafana | 13.4.0-distroless / 15.2.0 |
 | PostgreSQL | 17.12 Alpine 3.25 |
 | Python / Poetry | 3.14.11 slim Bookworm / 2.2.1 |
 | FastAPI / Uvicorn / SQLAlchemy / asyncpg / Alembic | 0.127.0 / 0.40.0 / 2.0.45 / 0.31.0 / 1.17.2 |

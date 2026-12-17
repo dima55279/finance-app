@@ -30,3 +30,15 @@ kubectl -n finance top pod
 ```
 
 Job вызывает существующий обработчик логина синтетической учётной записи в течение 150 секунд. Проверка bcrypt даёт CPU-нагрузку, ожидаемый HTTP 403 отображается на панели клиентских ошибок. Критерий — больше одной доступной реплики во время нагрузки и не менее 100 ожидаемых ответов Job. После снятия нагрузки HPA возвращается к минимуму с окном стабилизации 60 секунд и может потребовать ещё несколько циклов сбора метрик. Если роста нет, исследуйте `kubectl -n finance describe hpa backend`, `kubectl -n finance top pod`, условия Pod и квоты. Первым точкам `rate(...[2m])` требуется несколько успешных scrape.
+
+## Сохранение метрик
+
+`./scripts/diagnostics.sh` сохраняет снимок CPU/RAM узлов и Pod, EndpointSlice, события и сырой ответ `/metrics` Backend. Для временных рядов запустите port-forward Prometheus и сохраните ответы его API. Запросы остальных панелей находятся в `k8s/monitoring/finance-dashboard.json`.
+
+```bash
+export_dir="artifacts/kubernetes-course/prometheus-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$export_dir"
+curl -fsSG http://127.0.0.1:9090/api/v1/query \
+  --data-urlencode 'query=sum(rate(finance_http_requests_total[2m]))' \
+  > "$export_dir/http-rate.json"
+```

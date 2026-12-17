@@ -20,7 +20,7 @@ def send_requests():
     while monotonic() < end:
         try:
             request = Request(url, credentials, {"Content-Type": "application/json"})
-            with urlopen(request, timeout=5) as response:
+            with urlopen(request, timeout=8) as response:
                 counts[response.status] += 1
         except HTTPError as error:
             counts[error.code] += 1

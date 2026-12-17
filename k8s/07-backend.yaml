@@ -55,13 +55,18 @@ spec:
         ports:
         - name: http
           containerPort: 8000
+        lifecycle:
+          preStop:
+            # Give EndpointSlice and kube-proxy time to remove this Pod.
+            exec:
+              command: ["sleep", "10"]
         startupProbe:
           httpGet:
             port: http
             path: /health/live
-          periodSeconds: 2
+          periodSeconds: 3
           timeoutSeconds: 3
-          failureThreshold: 30
+          failureThreshold: 60
         readinessProbe:
           httpGet:
             port: http

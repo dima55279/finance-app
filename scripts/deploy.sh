@@ -50,6 +50,6 @@ for component in frontend backend; do
             kn scale "deployment/$component" --replicas="$backend"
         fi
     fi
-    kn rollout status "deployment/$component" --timeout=270s
+    kn rollout status "deployment/$component" --timeout=420s
 done
 kn get pods,svc,pvc -o wide
