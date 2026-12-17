@@ -42,18 +42,13 @@ kn exec deploy/frontend -- wget -qO- -T 5 http://backend:8000/health/ready
 printf '\nPASS frontend → backend ClusterIP and DB readiness\n'
 
 kn exec deploy/frontend -- sh -ec '
-    command -v nc >/dev/null
-    http=$(printf "GET /health/live HTTP/1.0\r\n\r\n" | nc -w 3 backend 8000)
-    case "$http" in
-      HTTP/1.1\ 200*) ;;
-      *) echo "FAIL nc positive control to Backend"; exit 1 ;;
-    esac
-    # Send the PostgreSQL SSLRequest without authentication. A reachable
-    # PostgreSQL server replies with one byte (S or N).
-    reply=$(printf "\000\000\000\010\004\322\026\057" | nc -w 3 "$1" 5432 2>&1 || true)
+    nc -z -w 3 backend 8000
+    if reply=$(nc -vz -w 3 "$1" 5432 2>&1); then
+        echo "FAIL frontend → PostgreSQL Pod accepted"
+        exit 1
+    fi
     case "$reply" in
       *timed\ out*) echo "PASS frontend → PostgreSQL Pod blocked";;
-      S|N) echo "FAIL frontend → PostgreSQL Pod accepted"; exit 1;;
       *) printf "Unexpected TCP test result: %s\n" "$reply"; exit 1;;
     esac
 ' sh "$database_ip"

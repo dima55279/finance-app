@@ -16,5 +16,5 @@ kc -n calico-system wait --for=create daemonset/calico-node --timeout=420s
 kc -n calico-system rollout status daemonset/calico-node --timeout=420s
 kc wait --for=condition=Ready node --all --timeout=300s
 kc -n kube-system rollout status deployment/coredns --timeout=180s
-kc label node "$CLUSTER-worker" "$CLUSTER-worker2" finance-course/worker=true --overwrite
+kc label node "$CLUSTER-worker" "$CLUSTER-worker2" finance-course/worker=true node-role.kubernetes.io/worker= --overwrite
 kc get nodes -o wide
