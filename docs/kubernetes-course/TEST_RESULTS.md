@@ -1,6 +1,6 @@
 # Фактические результаты
 
-Дата проверки — 17 декабря 2026 года. Окружение — Windows 11 / WSL2 x86_64 с ограниченным сетевым доступом. Результаты PostgreSQL в single-user описывают схему и её ограничения. Эксплуатационные сценарии проверяются на работающем стенде по [TEST_PLAN.md](TEST_PLAN.md).
+Проверки выполнены 17–18 декабря 2026 года по московскому времени. Метки файлов сценариев записаны в UTC. Окружение — Windows 11 / WSL2 x86_64, Docker Engine 29.8.1 и Compose 5.5.1. Команды, которым требовался Docker API, выполнялись напрямую или через выделенный контейнер с клиентами kind, kubectl и Helm. Результаты PostgreSQL в single-user описывают схему и её ограничения. Эксплуатационные сценарии проверяются на работающем стенде по [TEST_PLAN.md](TEST_PLAN.md).
 
 | Проверка | Статус | Фактический результат |
 |---|---|---|
@@ -10,17 +10,24 @@
 | Служебные механизмы Backend | PASS | 2 теста на Python 3.14.4 в доступном окружении: liveness, readiness 503 при недоступной БД, HTTP-счётчик и histogram, проверка JWT в отдельных процессах с общим и отличным ключом |
 | Alembic и модели | PASS | SQL обеих ревизий выполнен на PostgreSQL 14.25 в режиме single-user. БД содержит `alembic_version`, три таблицы и `users_email_key`. Сверка типов, nullable, PK, FK и уникальных ограничений с DDL моделей дала 0 различий |
 | Poetry и Compose | PASS | `poetry check --lock` и `docker compose config --quiet` завершились с кодом 0 |
-| Манифесты | PASS | 29 объектов прошли строгие JSON-схемы Kubernetes 1.36.4. YAML kind, значения Helm и ServiceMonitor разобраны YAML-парсером. Bash прошёл `bash -n`, Python — `compileall` |
-| Существующие тесты Backend | BLOCKED | 23 теста собраны, все прерваны на соединении с БД в setup. Попытки открыть локальный TCP и Unix-сокет PostgreSQL получили `Operation not permitted` |
-| Живая миграция и `alembic check` | BLOCKED | Alembic в режиме online не смог создать сетевой сокет. Схема сверена штатным PostgreSQL в single-user |
-| Сборка Docker-образов | BLOCKED | Обе команды `docker build` завершились отказом в доступе к `/var/run/docker.sock` |
-| Запуск Docker Compose и browser → Nginx → Backend → БД | BLOCKED | `docker compose up --build -d` не получил доступ к Docker API |
-| kind, Calico, Kubernetes server dry-run | BLOCKED | В окружении отсутствуют kind, kubectl и Helm, Docker daemon недоступен |
-| Регистрация, логин, CRUD, чтение из БД и конкурентная регистрация через ingress | BLOCKED | Подготовлен `smoke.py`. Требуется доступный Compose или kind |
-| DNS/CoreDNS, EndpointSlice, NodePort, балансировка, NetworkPolicy и RBAC | BLOCKED | Подготовлен `verify.sh`; выполнение требует активного API-сервера и CNI |
-| Ручное масштабирование, замена Pod, drain, RollingUpdate и rollback | BLOCKED | Сценарии `lifecycle.sh` требуют работающий стенд |
-| Metrics Server, HPA, Prometheus и Grafana | BLOCKED | Требуются работоспособный кластер и доступ к образам и чартам |
-| Сохранение после перезапуска PostgreSQL, `pg_dump` и восстановление | BLOCKED | Сценарии требуют работающий StatefulSet PostgreSQL |
-| Ручной браузерный чек-лист и скриншоты стенда | NOT_VERIFIED | Рабочий запуск приложения в окружении недоступен |
+| Манифесты | PASS | 29 объектов прошли строгие JSON-схемы Kubernetes 1.36.4. YAML kind и ServiceMonitor разобраны YAML-парсером, Helm отрендерил Calico и kube-prometheus-stack с выбранными значениями. Bash прошёл `bash -n`, Python — `compileall` |
+| Backend на целевых версиях | PASS | 25 тестов: все 23 исходных и 2 новых. Python 3.14.11, PostgreSQL 17.12 и зависимости из `poetry.lock`. Первый прогон занял 100,43 с. После исправления работы с пулом подключений повторно прошли все 25 тестов за 115,20 с. |
+| Живая миграция и `alembic check` | PASS | Compose Job выполнила обе ревизии на PostgreSQL 17.12, `alembic check` вернул `No new upgrade operations detected`. |
+| Сборка Docker-образов | PASS | Образы Backend и Frontend собраны с закреплёнными версиями Python 3.14.11 и Node 24.24.0. Первый запуск обнаружил отсутствующий тег Nginx в Docker Hub. После перехода на тег проекта в GHCR сборка прошла. |
+| Запуск Docker Compose и маршрут Nginx → Backend → БД | PASS | PostgreSQL и Backend перешли в healthy, Frontend запущен, миграция завершилась с 0. Запрос к опубликованному `127.0.0.1:8080/api/health/ready` вернул HTTP 200 и `status: ok`. |
+| kind, Calico и применение манифестов | PASS | Один Control Plane и два Worker в Ready на Kubernetes 1.36.4. DaemonSet Calico 3/3, CoreDNS готов. Манифесты приложения применены через API, PVC Bound, две последовательные Job Alembic завершились. Отдельно выполнен серверный dry-run Deployment, NetworkPolicy и Job. |
+| Регистрация, логин, создание категории и операции, чтение из БД, конкурентная регистрация | PASS | Через опубликованный порт Compose и затем через NodePort kind прошёл `scripts/smoke.py`. Запросы с одним новым email дали один 201 и три 409, токен использовался для чтения синтетических данных. |
+| DNS/CoreDNS, EndpointSlice, NodePort, NetworkPolicy и RBAC | PASS | `verify.sh` подтвердил DNS, разрешённые и запрещённые соединения, 4 положительных и 4 отрицательных проверки RBAC и HTTP через NodePort. Первый внешний запрос выявил SNAT на адрес VXLAN Control Plane. После добавления этого адреса как `/32` полный прогон прошёл. |
+| Ручное масштабирование, балансировка, замена Pod, drain | PASS | Backend 1 → 3 на двух Worker, получили HTTP-ответы от трёх Pod. После удаления создана замена. Worker2 прошёл cordon, eviction и uncordon. При холодном запуске на загруженном узле одна реплика перезапустилась до достижения Ready, поэтому увеличено окно startupProbe. |
+| RollingUpdate и rollback | PASS | Первый прогон с тремя репликами получил один HTTP 502 при откате. Добавлена пауза `preStop` 10 с для обновления маршрутов перед SIGTERM. Повторный прогон с одной исходной репликой подтвердил `course-v1 → course-v2 → course-v1` и успешные проверки HTTP во время обоих переходов. |
+| Metrics Server, Prometheus и Grafana | PASS | Metrics API вернул CPU и RAM. Grafana загрузила 10 панелей. Все 10 запросов к Prometheus вернули фактические серии, включая CPU, память, состояние трёх узлов, HTTP-запросы, ошибки и p95. Вход в Grafana через port-forward подтвердился HTTP 200. |
+| Первый нагрузочный прогон | FAIL | HPA поднял число готовых реплик с 1 до 5, но клиент получил 57 ответов 403, 30 ответов 500 и 64 сетевых ошибки. Журнал Backend показал исчерпание пула SQLAlchemy во время bcrypt. Подключение перед вычислением хеша теперь освобождается. |
+| Повтор HPA под нагрузкой | PASS | На `course-v3` одна готовая реплика выросла до пяти. Job завершилась успешно и зарегистрировала 171 ожидаемый HTTP 403 и 28 сетевых ошибок. HTTP 500 в повторном прогоне не было. После снятия нагрузки Deployment автоматически вернулся к одной готовой реплике. |
+| Пересоздание PostgreSQL и сохранение данных | PASS | UID `postgres-0` изменился, UID PVC сохранился. До и после совпали ревизия, количество записей и контрольная сумма синтетических операций. API вернул readiness 200. |
+| `pg_dump` и восстановление | PASS | Архив прочитан `pg_restore --list` и восстановлен в отдельную базу `finance_restore_20261217205022_23363`. Сверены ревизия, количество записей и контрольная сумма учебных операций. |
+| Chromium | PASS | Через опубликованный порт выполнены регистрация, создание категории и операции, обновление страницы, выход, повторный вход и чтение сохранённой операции. Сценарий повторён из `scripts/browser-check.cjs` на финальном образе `course-v3`. Сохранён снимок профиля с учебными данными. |
+| Расширенный ручной чек-лист и комплект скриншотов | NOT_VERIFIED | В [SCREENSHOTS_CHECKLIST.md](SCREENSHOTS_CHECKLIST.md) перечислены остальные снимки; Сохранён снимок профиля Finance App. Снимок Grafana с заполненными графиками не сохранён. История панелей подтверждена запросами к Prometheus. |
 
 Демонстрационные логи выгружаются скриптами в [каталог артефактов](../../artifacts/kubernetes-course/README.md). При запуске на другом компьютере оформите результаты отдельной таблицей с датой, версиями и ссылками на полученные файлы.
+
+Физическая потеря Worker с локальным PV и развёртывание под Docker Desktop имеют статус `NOT_VERIFIED`. Фактический стенд работал в Docker Engine внутри WSL2.

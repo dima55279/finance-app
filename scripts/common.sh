@@ -58,6 +58,23 @@ evidence() {
     printf 'Evidence: %s\n' "$EVIDENCE"
 }
 
+ready_pod() {
+    kn get pods -l "app=$1" -o json | python3 -c '
+import json, sys
+
+for pod in json.load(sys.stdin)["items"]:
+    metadata = pod["metadata"]
+    if not metadata.get("deletionTimestamp") and any(
+        c["type"] == "Ready" and c["status"] == "True"
+        for c in pod["status"].get("conditions", [])
+    ):
+        print(metadata["name"])
+        break
+else:
+    raise SystemExit("No Ready Pod for " + sys.argv[1])
+' "$1"
+}
+
 apply_image() {
     local file=$1
     shift

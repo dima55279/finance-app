@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 source "$(dirname "$0")/common.sh"
 assert_namespace
+require python3
 evidence diagnostics
 kc get nodes -o wide > "$EVIDENCE/nodes.txt"
 kn get pod,deploy,sts,svc,endpointslice,pvc,job,pdb,hpa -o wide > "$EVIDENCE/resources.txt"
@@ -13,7 +14,8 @@ fi
 if ! kc top nodes > "$EVIDENCE/node-usage.txt"; then
     printf 'Metrics API unavailable for Nodes.\n' >&2
 fi
-kn exec deployment/backend -- python -c '
+backend_pod=$(ready_pod backend)
+kn exec "$backend_pod" -- python -c '
 from urllib.request import urlopen
 print(urlopen("http://127.0.0.1:8000/metrics", timeout=5).read().decode(), end="")
 ' > "$EVIDENCE/http.prom"

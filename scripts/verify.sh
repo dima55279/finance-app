@@ -2,6 +2,8 @@
 source "$(dirname "$0")/common.sh"
 assert_namespace
 require curl python3
+backend_pod=$(ready_pod backend)
+frontend_pod=$(ready_pod frontend)
 evidence verify
 exec > >(tee "$EVIDENCE/checks.txt") 2>&1
 
@@ -31,17 +33,17 @@ kn wait --for=condition=Ready "$probe" --timeout=90s
 # negative controls so that DNS failure cannot masquerade as isolation.
 database_ip=$(kn get pod postgres-0 -o 'jsonpath={.status.podIP}')
 [[ -n $database_ip ]]
-kn exec deploy/backend -- python -c '
+kn exec "$backend_pod" -- python -c '
 import socket, sys
 for service in ("backend.finance.svc.cluster.local", "postgres.finance.svc.cluster.local"):
     print("DNS", service, socket.gethostbyname(service))
 with socket.create_connection((sys.argv[1], 5432), 3):
     print("PASS backend → PostgreSQL Pod 5432")
 ' "$database_ip"
-kn exec deploy/frontend -- wget -qO- -T 5 http://backend:8000/health/ready
+kn exec "$frontend_pod" -- wget -qO- -T 5 http://backend:8000/health/ready
 printf '\nPASS frontend → backend ClusterIP and DB readiness\n'
 
-kn exec deploy/frontend -- sh -ec '
+kn exec "$frontend_pod" -- sh -ec '
     nc -z -w 3 backend 8000
     if reply=$(nc -vz -w 3 "$1" 5432 2>&1); then
         echo "FAIL frontend → PostgreSQL Pod accepted"
@@ -62,7 +64,7 @@ for host, port in ((sys.argv[1], 5432), ("backend.finance.svc.cluster.local", 80
     except TimeoutError:
         print(f"PASS other Pod → {host}:{port} blocked")
 ' "$database_ip"
-kn exec deploy/backend -- python -c 'from urllib.request import urlopen; print(urlopen("http://127.0.0.1:8000/metrics").status)'
+kn exec "$backend_pod" -- python -c 'from urllib.request import urlopen; print(urlopen("http://127.0.0.1:8000/metrics").status)'
 python3 scripts/smoke.py --replicas "${EXPECT_REPLICAS:-1}"
 kc get nodes -o wide > "$EVIDENCE/nodes.txt"
 kn get pod,deploy,sts,svc,endpointslice,pvc -o wide > "$EVIDENCE/resources.txt"
