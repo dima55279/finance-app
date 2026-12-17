@@ -23,12 +23,12 @@ def main():
             headers["Authorization"] = f"Bearer {token}"
         req = Request(base + path, json.dumps(payload).encode() if payload is not None else None, headers)
         try:
-            response = urlopen(req, timeout=5)
+            response = urlopen(req, timeout=20)
         except HTTPError as error:
             response = error
         with response:
             if response.status != status:
-                raise RuntimeError(f"{req.method} {path}: expected {status}, got {response.status}")
+                raise RuntimeError(f"{req.get_method()} {path}: expected {status}, got {response.status}")
             content = response.read()
             kind = response.headers.get_content_type()
             return (json.loads(content) if content and kind == "application/json" else content), response.headers

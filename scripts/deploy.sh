@@ -19,7 +19,7 @@ sed "s@10.230.254.0/24@$docker_cidr@" k8s/04-network.yaml | kn apply -f -
 
 # Create once. The existing PostgreSQL volume and all replicas keep the same keys.
 if [[ -z $(kn get secret finance-secrets --ignore-not-found -o name) ]]; then
-    python3 scripts/secrets.py | kn create -f -
+    python3 scripts/render-secret.py | kn create -f -
 fi
 kn rollout status statefulset/postgres --timeout=300s
 job=$(apply_image k8s/migration-job.yaml create -o name)
