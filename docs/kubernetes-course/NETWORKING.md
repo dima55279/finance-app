@@ -3,7 +3,7 @@
 ```mermaid
 flowchart TB
   Local["Браузер · loopback:8080"] --> CP["Control Plane · NodePort 30080"]
-  subgraph Bridge["Docker bridge kind · 172.30.254.0/24"]
+  subgraph Bridge["Docker bridge kind · 10.230.254.0/24"]
     CP
     W1["Worker 1"]
     W2["Worker 2"]
@@ -21,7 +21,7 @@ flowchart TB
 
 | Сеть | Значение по умолчанию | Назначение |
 |---|---|---|
-| Docker bridge `kind` | `172.30.254.0/24` | IP контейнеров-узлов |
+| Docker bridge `kind` | `10.230.254.0/24` | IP контейнеров-узлов |
 | Pod CIDR | `10.231.0.0/16` | IP Pod, Calico IPAM |
 | Service CIDR | `10.232.0.0/16` | Виртуальные IP сервисов |
 | Порты хоста | `127.0.0.1:8080`, динамический loopback-порт Kubernetes API | Локальный доступ |

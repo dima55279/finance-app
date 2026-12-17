@@ -30,7 +30,7 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
-        - ipBlock: {cidr: 172.30.254.0/24}
+        - ipBlock: {cidr: 10.230.254.0/24}
       ports: [{protocol: TCP, port: 8080}]
   egress:
     - to:

@@ -13,7 +13,7 @@
 | PostgreSQL | 17.12 Alpine 3.25 |
 | Python / Poetry | 3.14.11 slim Bookworm / 2.2.1 |
 | FastAPI / Uvicorn / SQLAlchemy / asyncpg / Alembic | 0.127.0 / 0.40.0 / 2.0.45 / 0.31.0 / 1.17.2 |
-| Node.js / Nginx | 24.24.0 LTS Build / 1.30.9 Alpine 3.24 Unprivileged |
+| Node.js / Nginx | 24.24.0 LTS Build / 1.30.9 Alpine Unprivileged (GHCR) |
 | React / Redux Toolkit / Chart.js | 19.2.3 / 2.11.2 / 4.5.1 |
 | Docker и Compose | CLI 29.8.1 и плагин 5.5.1 доступны в окружении проверки; для стенда требуется Linux Engine с cgroup v2 |
 

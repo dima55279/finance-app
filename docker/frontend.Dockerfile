@@ -6,7 +6,7 @@ COPY public ./public
 COPY src ./src
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.30.9-alpine3.24
+FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 NGINX_ENVSUBST_FILTER="^(FINANCE_BACKEND_HOST|NGINX_LOCAL_RESOLVERS)$" FINANCE_BACKEND_HOST=backend
 COPY docker/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/build /usr/share/nginx/html

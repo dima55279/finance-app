@@ -15,7 +15,7 @@ print(next(str(ipaddress.IPv4Network(item["Subnet"])) for item in items if ":" n
 kc apply -f k8s/00-namespace.yaml
 kn apply -f k8s/01-config.yaml -f k8s/02-rbac.yaml -f k8s/03-resources.yaml \
     -f k8s/05-services.yaml -f k8s/06-postgres.yaml -f k8s/08-pdb.yaml
-sed "s@172.30.254.0/24@$docker_cidr@" k8s/04-network.yaml | kn apply -f -
+sed "s@10.230.254.0/24@$docker_cidr@" k8s/04-network.yaml | kn apply -f -
 
 # Create once. The existing PostgreSQL volume and all replicas keep the same keys.
 if [[ -z $(kn get secret finance-secrets --ignore-not-found -o name) ]]; then

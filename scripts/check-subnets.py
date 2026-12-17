@@ -29,7 +29,7 @@ def kind_subnet(field):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--docker-cidr", default="172.30.254.0/24")
+    parser.add_argument("--docker-cidr", default="10.230.254.0/24")
     parser.add_argument("--additional-cidrs", nargs="*", default=[])
     options = parser.parse_args()
     planned = {
