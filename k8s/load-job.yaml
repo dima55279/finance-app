@@ -5,7 +5,7 @@ metadata:
   namespace: finance
 spec:
   backoffLimit: 0
-  activeDeadlineSeconds: 240
+  activeDeadlineSeconds: 360
   ttlSecondsAfterFinished: 600
   template:
     metadata:

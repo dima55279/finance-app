@@ -44,6 +44,11 @@ spec:
         ports:
         - name: http
           containerPort: 8080
+        lifecycle:
+          preStop:
+            # Give EndpointSlice and kube-proxy time to remove this Pod.
+            exec:
+              command: ["sleep", "10"]
         startupProbe:
           httpGet:
             port: http

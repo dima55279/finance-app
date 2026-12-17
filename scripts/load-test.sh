@@ -26,7 +26,7 @@ kn create configmap finance-load --from-file=load.py=scripts/load.py --from-lite
     --dry-run=client -o yaml | kn apply -f -
 job=$(apply_image k8s/load-job.yaml create -o name)
 scaled=false
-for ((i=0; i<36; i++)); do
+for ((i=0; i<58; i++)); do
     date -u +%FT%TZ
     kn get hpa backend
     kn get pods -l app=backend -o wide

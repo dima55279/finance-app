@@ -37,12 +37,10 @@ async def register_user(
     data: UserRegister,
     session: AsyncSession = Depends(get_session)
 ) -> dict:
-    result = await session.execute(
-        select(User).where(User.email == data.email)
-    )
-    existing_user = result.scalar_one_or_none()
-    
-    if existing_user:
+    async with session.begin():
+        existing_id = await session.scalar(select(User.id).where(User.email == data.email))
+
+    if existing_id is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="User with supplied email already exists"
@@ -78,12 +76,14 @@ async def login_user(
     user: UserLogin,
     session: AsyncSession = Depends(get_session)
 ) -> dict:
-    result = await session.execute(
-        select(User).where(User.email == user.email)
-    )
-    found_user = result.scalar_one_or_none()
-    
-    if not found_user:
+    # Release the database connection before the CPU-bound password check.
+    async with session.begin():
+        result = await session.execute(
+            select(User.id, User.email, User.password).where(User.email == user.email)
+        )
+        found_user = result.one_or_none()
+
+    if found_user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Такого пользователя не существует!"

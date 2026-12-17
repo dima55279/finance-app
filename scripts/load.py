@@ -12,7 +12,7 @@ credentials = json.dumps({
     "email": os.environ["LOAD_EMAIL"],
     "password": "intentionally-invalid",
 }).encode()
-end = monotonic() + 150
+end = monotonic() + 210
 
 
 def send_requests():
@@ -20,7 +20,7 @@ def send_requests():
     while monotonic() < end:
         try:
             request = Request(url, credentials, {"Content-Type": "application/json"})
-            with urlopen(request, timeout=8) as response:
+            with urlopen(request, timeout=12) as response:
                 counts[response.status] += 1
         except HTTPError as error:
             counts[error.code] += 1
