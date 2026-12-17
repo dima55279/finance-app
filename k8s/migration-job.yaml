@@ -1,0 +1,58 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: finance-migrate-
+  namespace: finance
+spec:
+  template:
+    metadata:
+      labels:
+        app: migration
+    spec:
+      serviceAccountName: finance-runtime
+      nodeSelector:
+        finance-course/worker: 'true'
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: migration
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        image: finance-backend:course-v1
+        imagePullPolicy: Never
+        envFrom:
+        - configMapRef:
+            name: finance-settings
+        env:
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: finance-secrets
+              key: POSTGRES_PASSWORD
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: finance-secrets
+              key: JWT_SECRET
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 750m
+            memory: 384Mi
+        command:
+        - alembic
+        - upgrade
+        - head
+      restartPolicy: Never
+  activeDeadlineSeconds: 240
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600

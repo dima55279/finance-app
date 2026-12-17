@@ -17,7 +17,7 @@ class User(Base):
     # Фамилия пользователя (максимальная длина 256 символов)
     surname: Mapped[str] = mapped_column(String(256))
     # Email пользователя (максимальная длина 256 символов)
-    email: Mapped[str] = mapped_column(String(256))
+    email: Mapped[str] = mapped_column(String(256), unique=True)
     # Хэшированный пароль пользователя (максимальная длина 256 символов)
     password: Mapped[str] = mapped_column(String(256))
     # Лимит бюджета пользователя на месяц (по умолчанию 0.0)

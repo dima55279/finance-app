@@ -1,0 +1,61 @@
+name: finance-course
+x-backend: &backend
+  image: finance-backend:${IMAGE_TAG:-course-v1}
+  build:
+    context: .
+    dockerfile: docker/backend.Dockerfile
+  environment:
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: ${POSTGRES_DB:-finance_app}
+    POSTGRES_USER: ${POSTGRES_USER:-finance}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    CORS_ORIGINS: ${CORS_ORIGINS:-}
+  init: true
+  stop_grace_period: 30s
+
+services:
+  postgres:
+    image: postgres:17.12-alpine3.25
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-finance_app}
+      POSTGRES_USER: ${POSTGRES_USER:-finance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+
+  migration:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  backend:
+    <<: *backend
+    depends_on:
+      migration: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 4s
+      timeout: 4s
+      retries: 15
+
+  frontend:
+    image: finance-frontend:${IMAGE_TAG:-course-v1}
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    depends_on:
+      backend: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:${FINANCE_PORT:-8080}:8080"
+
+volumes:
+  postgres:

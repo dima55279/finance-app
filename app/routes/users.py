@@ -4,6 +4,8 @@
 from fastapi import APIRouter, HTTPException, status, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from starlette.concurrency import run_in_threadpool
 from ..database.connection import get_session
 from ..models.users import User
 from ..schemas.users import UserLogin, UserRegister, UserUpdate, UserResponse, UserBudgetUpdate, UserAvatarUpdate
@@ -17,6 +19,16 @@ user_router = APIRouter(
 )
 
 hash_password = HashPassword()
+
+async def commit_user(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        await session.rollback()
+        if getattr(error.orig, "sqlstate", None) == "23505":
+            raise HTTPException(409, "User with supplied email already exists") from error
+        raise
+
 
 # Регистрация нового пользователя. Функция создает нового пользователя с указанными данными, хеширует пароль, сохраняет пользователя в базе данных 
 # и возвращает JWT токен для аутентификации.
@@ -36,7 +48,7 @@ async def register_user(
             detail="User with supplied email already exists"
         )
 
-    hashed_password = hash_password.create_hash(data.password)
+    hashed_password = await run_in_threadpool(hash_password.create_hash, data.password)
     
     new_user = User(
         name=data.name,
@@ -48,7 +60,7 @@ async def register_user(
     )
     
     session.add(new_user)
-    await session.commit()
+    await commit_user(session)
     await session.refresh(new_user)
 
     token = create_access_token(new_user.email)
@@ -77,7 +89,7 @@ async def login_user(
             detail="Такого пользователя не существует!"
         )
 
-    if not hash_password.verify_hash(user.password, found_user.password):
+    if not await run_in_threadpool(hash_password.verify_hash, user.password, found_user.password):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Неправильный пароль!"
@@ -159,14 +171,14 @@ async def update_user(
             )
         user.email = data.email
     if data.password is not None:
-        hashed_password = hash_password.create_hash(data.password)
+        hashed_password = await run_in_threadpool(hash_password.create_hash, data.password)
         user.password = hashed_password
     if data.budgetLimit is not None:
         user.budgetLimit = data.budgetLimit
     if data.avatar is not None:
         user.avatar = data.avatar
     
-    await session.commit()
+    await commit_user(session)
     await session.refresh(user)
     
     return user

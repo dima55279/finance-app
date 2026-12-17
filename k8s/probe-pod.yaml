@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  generateName: finance-network-probe-
+  namespace: finance
+  labels: {app: network-probe}
+spec:
+  restartPolicy: Never
+  serviceAccountName: finance-runtime
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: probe
+      image: finance-backend:course-v1
+      imagePullPolicy: Never
+      command: ["sleep", "180"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: ["ALL"]}

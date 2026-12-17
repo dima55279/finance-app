@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: finance
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+        finance-course/stateless: "true"
+    spec:
+      serviceAccountName: finance-runtime
+      nodeSelector:
+        finance-course/worker: 'true'
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: backend
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        image: finance-backend:course-v1
+        imagePullPolicy: Never
+        envFrom:
+        - configMapRef:
+            name: finance-settings
+        env:
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: finance-secrets
+              key: POSTGRES_PASSWORD
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: finance-secrets
+              key: JWT_SECRET
+        resources:
+          requests:
+            cpu: 100m
+            memory: 96Mi
+          limits:
+            cpu: 750m
+            memory: 384Mi
+        ports:
+        - name: http
+          containerPort: 8000
+        startupProbe:
+          httpGet:
+            port: http
+            path: /health/live
+          periodSeconds: 2
+          timeoutSeconds: 3
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            port: http
+            path: /health/ready
+          periodSeconds: 3
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            port: http
+            path: /health/live
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+      terminationGracePeriodSeconds: 35
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: backend
+  revisionHistoryLimit: 4
+  minReadySeconds: 3
+  progressDeadlineSeconds: 240
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1

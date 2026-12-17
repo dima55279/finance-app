@@ -7,7 +7,7 @@ from typing import Optional
 # Класс для входа пользователя
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=6, max_length=50)
+    password: str = Field(..., min_length=6, max_length=255)
 
     class Config:
         # Пример данных для документации OpenAPI
@@ -50,7 +50,7 @@ class UserUpdate(UserRegister):
     avatar: Optional[str] = None
 
 # Класс ответа API для пользователя
-class UserResponse(UserRegister):
+class UserResponse(BaseModel):
     id: int
     name: str
     surname: str

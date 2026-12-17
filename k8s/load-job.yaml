@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: finance-load-
+  namespace: finance
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 240
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels: {app: finance-load}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: finance-runtime
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: load
+          image: finance-backend:course-v1
+          imagePullPolicy: Never
+          command: ["python", "/load/load.py"]
+          envFrom:
+            - configMapRef: {name: finance-load}
+          volumeMounts:
+            - {name: code, mountPath: /load, readOnly: true}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 100m, memory: 48Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+      volumes:
+        - name: code
+          configMap: {name: finance-load}

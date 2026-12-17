@@ -68,3 +68,19 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/d
 ### `npm run build` fails to minify
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+
+## Finance App в Kubernetes
+
+Учебный стенд использует kind с одним Control Plane, двумя Worker и CNI Calico.
+Приложение доступно через локальный Frontend на `http://127.0.0.1:8080`.
+
+- [Установка и команды запуска Docker Compose и kind](docs/kubernetes-course/INSTALLATION.md)
+- [Архитектура](docs/kubernetes-course/ARCHITECTURE.md), [сеть](docs/kubernetes-course/NETWORKING.md) и [безопасность](docs/kubernetes-course/SECURITY.md)
+- [Мониторинг](docs/kubernetes-course/MONITORING.md) и [эксплуатационные сценарии](docs/kubernetes-course/ADMINISTRATION.md)
+- [Методика испытаний](docs/kubernetes-course/TEST_PLAN.md), [фактические результаты](docs/kubernetes-course/TEST_RESULTS.md) и [чек-лист скриншотов](docs/kubernetes-course/SCREENSHOTS_CHECKLIST.md)
+- [Версии](docs/kubernetes-course/VERSIONS.md) и [диагностика](docs/kubernetes-course/TROUBLESHOOTING.md)
+
+Для разработки запустите PostgreSQL, создайте `.env` командой `./scripts/init-env.sh`,
+настройте подключение, выполните `poetry sync --no-root`, `poetry run alembic upgrade head`
+и `poetry run uvicorn app.main:app --reload`. Команда `npm start` проксирует запросы
+к локальному API через тот же маршрут `/api`.

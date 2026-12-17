@@ -10,7 +10,7 @@ const getToken = () => localStorage.getItem('access_token');
 export const categoriesApi = createApi({
     reducerPath: "categoriesApi", // Уникальный ключ для редьюсера
     baseQuery: fetchBaseQuery({ 
-      baseUrl: 'http://localhost:8000/category', // Базовый URL для всех запросов
+      baseUrl: '/api/category', // Базовый URL для всех запросов
       // Функция для подготовки заголовков запроса
       prepareHeaders: (headers) => {
         const token = getToken();

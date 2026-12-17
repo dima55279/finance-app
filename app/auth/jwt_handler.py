@@ -2,13 +2,11 @@
 Файл jwt_handler содержит функции для создания и верификации JWT токенов.
 """
 import time
-from datetime import datetime
 import jwt
 from jwt.exceptions import InvalidTokenError
 from fastapi import HTTPException, status
 
-# Секретный ключ для подписи JWT токенов
-SECRET_KEY: str = "SECRET_KEY"
+from app.settings import get_settings
 
 # Функция для создания JWT токена доступа
 def create_access_token(user: str) -> str:
@@ -16,7 +14,7 @@ def create_access_token(user: str) -> str:
     payload = {"user": user, "expires": time.time() + 3600}
     
     # Кодирование токена с использованием секретного ключа и алгоритма HS256
-    token = jwt.encode(payload, SECRET_KEY, algorithm="HS256")
+    token = jwt.encode(payload, get_settings().jwt_secret.get_secret_value(), algorithm="HS256")
     
     return token
 
@@ -24,7 +22,7 @@ def create_access_token(user: str) -> str:
 def verify_access_token(token: str) -> dict:
     try:
         # Декодирование токена с проверкой подписи
-        data = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+        data = jwt.decode(token, get_settings().jwt_secret.get_secret_value(), algorithms=["HS256"])
         
         # Получение времени истечения токена
         expire = data.get("expires")
@@ -37,7 +35,7 @@ def verify_access_token(token: str) -> dict:
             )
         
         # Проверка срока действия токена
-        if datetime.utcnow() > datetime.utcfromtimestamp(expire):
+        if time.time() > expire:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN, detail="Token expired!"
             )

@@ -1,66 +1,68 @@
-import asyncio
+import os
+import secrets
+
+import pytest
 import pytest_asyncio
-from contextlib import asynccontextmanager
-from httpx import AsyncClient, ASGITransport
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncEngine, AsyncSession
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import URL, text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
-from sqlalchemy import text
-from ..main import app
-from ..database.base import Base
-from ..database.connection import get_session, session_maker
 
-DATABASE_URL = "postgresql+asyncpg://postgres:dima1806@127.0.0.1:5432/finance_app_test_db"
-engine: AsyncEngine = create_async_engine(DATABASE_URL, poolclass=NullPool, echo=True)
+# Application settings are required at import. Tests override the database
+# dependency and use a dedicated database configured separately below.
+os.environ["POSTGRES_DB"] = "finance_app_test_db"
+os.environ.setdefault("POSTGRES_PASSWORD", secrets.token_hex(16))
+os.environ.setdefault("JWT_SECRET", secrets.token_hex(32))
 
-@asynccontextmanager
-async def override_get_session():
-    async with AsyncSession(engine) as session:
-        yield session
+from app.database.base import Base
+from app.database.connection import get_session
+from app.main import app
 
-async def init_db():
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
-        await conn.run_sync(Base.metadata.create_all)
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
-async def initialize_database():
-    await init_db() 
-    yield
+@pytest_asyncio.fixture(scope="session")
+async def database():
+    password = os.environ.get("TEST_POSTGRES_PASSWORD")
+    if not password:
+        pytest.fail("Set TEST_POSTGRES_PASSWORD for the disposable finance_app_test_db database")
+    engine = create_async_engine(
+        URL.create(
+            "postgresql+asyncpg",
+            username=os.environ.get("TEST_POSTGRES_USER", "finance"),
+            password=password,
+            host=os.environ.get("TEST_POSTGRES_HOST", "127.0.0.1"),
+            port=int(os.environ.get("TEST_POSTGRES_PORT", "5432")),
+            database="finance_app_test_db",
+        ),
+        poolclass=NullPool,
+    )
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        yield engine
+    finally:
+        await engine.dispose()
 
-@pytest_asyncio.fixture(scope="function")
-def event_loop():
-    policy = asyncio.get_event_loop_policy()
-    loop = policy.new_event_loop()
-    yield loop
-    loop.close()
 
-@pytest_asyncio.fixture(scope="function")
-async def test_session():
-    session_maker.configure(bind=engine)
-    async with session_maker() as session:
-        try:
+@pytest_asyncio.fixture(autouse=True)
+async def clean_tables(database):
+    async with database.begin() as conn:
+        for table in ("operations", "categories", "users"):
+            await conn.execute(text(f"DELETE FROM {table}"))
+
+
+@pytest_asyncio.fixture
+async def client(database):
+    sessions = async_sessionmaker(database, expire_on_commit=False)
+
+    async def override_session():
+        async with sessions() as session:
             yield session
-        finally:
-            await session.close()
 
-@pytest_asyncio.fixture(scope="function")
-async def client(test_session):
-    app.dependency_overrides[get_session] = lambda: test_session
-    async with AsyncClient(
-        transport=ASGITransport(app), base_url="http://localhost"
-    ) as client:
-        yield client
-    app.dependency_overrides.clear()
-
-@pytest_asyncio.fixture(scope="function", autouse=True)
-async def clean_tables():
-    """Очищает все таблицы перед каждым тестом"""
-    async with engine.begin() as conn:
-        await conn.execute(text("SET session_replication_role = 'replica';"))
-
-        await conn.execute(text("DELETE FROM operations;"))
-        await conn.execute(text("DELETE FROM categories;"))
-        await conn.execute(text("DELETE FROM users;"))
-        
-        await conn.execute(text("SET session_replication_role = 'origin';"))
-    yield
+    app.dependency_overrides[get_session] = override_session
+    try:
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://localhost",
+        ) as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()

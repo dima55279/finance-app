@@ -1,0 +1,13 @@
+.git
+.env*
+.kube
+artifacts
+docs
+k8s
+node_modules
+build
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+app/tests

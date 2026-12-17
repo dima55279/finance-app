@@ -10,7 +10,7 @@ const getToken = () => localStorage.getItem('access_token');
 export const usersApi = createApi({
   reducerPath: "usersApi", // Уникальный ключ для редьюсера
   baseQuery: fetchBaseQuery({ 
-    baseUrl: 'http://localhost:8000/user', // Базовый URL для всех запросов
+    baseUrl: '/api/user', // Базовый URL для всех запросов
     // Функция для подготовки заголовков запроса
     prepareHeaders: (headers, { getState }) => {
       const token = getToken();

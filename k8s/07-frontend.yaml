@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: finance
+spec:
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+        finance-course/stateless: "true"
+    spec:
+      serviceAccountName: finance-runtime
+      nodeSelector:
+        finance-course/worker: 'true'
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: frontend
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        image: finance-frontend:course-v1
+        imagePullPolicy: Never
+        env:
+        - name: FINANCE_BACKEND_HOST
+          value: backend.finance.svc.cluster.local
+        resources:
+          requests:
+            cpu: 50m
+            memory: 48Mi
+          limits:
+            cpu: 250m
+            memory: 128Mi
+        ports:
+        - name: http
+          containerPort: 8080
+        startupProbe:
+          httpGet:
+            port: http
+            path: /healthz
+          periodSeconds: 2
+          timeoutSeconds: 3
+          failureThreshold: 30
+        readinessProbe:
+          httpGet:
+            port: http
+            path: /healthz
+          periodSeconds: 3
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            port: http
+            path: /healthz
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+      terminationGracePeriodSeconds: 35
+      topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app: frontend
+  revisionHistoryLimit: 4
+  minReadySeconds: 3
+  progressDeadlineSeconds: 240
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
