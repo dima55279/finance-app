@@ -14,7 +14,7 @@ if [[ $mode == full ]]; then
     require helm
     hc upgrade --install finance-observe oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack \
         --version "$MONITORING_CHART" --namespace "$MONITORING_NS" --create-namespace \
-        -f k8s/monitoring/values.yaml --wait --timeout 12m
+        -f k8s/monitoring/values.yaml --wait --timeout 20m
     kc apply -f k8s/monitoring/backend-monitor.yaml
     kc -n "$MONITORING_NS" create configmap finance-dashboard \
         --from-file=finance.json=k8s/monitoring/finance-dashboard.json --dry-run=client -o yaml |

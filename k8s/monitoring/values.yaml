@@ -33,6 +33,26 @@ grafana:
       enabled: true
       label: grafana_dashboard
       labelValue: "1"
+  grafana.ini:
+    server:
+      root_url: http://127.0.0.1:3001/
+    auth:
+      login_cookie_name: finance_grafana_session
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: grafana
+    timeoutSeconds: 10
+    periodSeconds: 10
+    failureThreshold: 6
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: grafana
+    initialDelaySeconds: 900
+    periodSeconds: 10
+    timeoutSeconds: 10
+    failureThreshold: 6
   resources:
-    requests: {cpu: 100m, memory: 128Mi}
-    limits: {cpu: 500m, memory: 512Mi}
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: 750m, memory: 768Mi}
